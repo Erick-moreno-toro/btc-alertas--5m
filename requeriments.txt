@@ -1,0 +1,7 @@
+httpx
+pandas
+numpy
+pydantic
+psycopg[binary]
+streamlit
+plotly

@@ -1,0 +1,122 @@
+btc-alertas-5m — Pipeline de Alertas BTC/USDT (5m) y Monitor Visual
+
+Pipeline automatizado en Python para sincronizar velas de BTC/USDT en marco de 5 minutos desde Binance, calcular indicadores técnicos y métricas de mercado, evaluar señales mediante un flujo multi-agente (Context, Strategy y Reviewer), persistir datos en PostgreSQL (mercado_btc) y visualizar velas, indicadores y alertas en un dashboard interactivo con Streamlit y Plotly.
+
+Permite centralizar el seguimiento de mercado en 5m —desde la ingesta de velas y cálculo de indicadores hasta la auditoría de alertas, registro de operaciones aceptadas y visualización gráfica en tiempo real— manteniendo el historial persistido en base de datos y respaldado en GitHub (btc-alertas-5m).
+Nota: Este proyecto es una herramienta de análisis técnico y apoyo a la toma de decisiones manuales; no constituye asesoría financiera ni garantiza movimientos de precio en un plazo específico. Si mantienes el repositorio como proyecto personal o privado, puedes adaptar o simplificar las secciones de contribución y licencia.
+
+Tabla de Contenido
+- Propósito General
+- Estructura del Proyecto
+- Resumen Detallado de Cambios y Módulos
+- Guía de Ejecución y Pruebas
+- Instalación y Puesta en Marcha
+- Cómo Contribuir
+- Licencia y Créditos
+Propósito General
+btc-alertas-5m permite operar y monitorear el flujo de alertas para BTC/USDT en intervalo de 5 minutos:
+- Sincronización de Mercado (5m y 1m): Descarga de velas cerradas de BTC/USDT desde la API de Binance y persistencia en PostgreSQL (mercado_btc).
+- Indicadores y Contexto Técnico: Cálculo de RSI (14) de Wilder, ATR (14), volumen relativo, resumen de microestructura en 1m y métricas de similitud histórica.
+- Flujo Multi-Agente: Evaluación de contexto, propuesta de acción (BUY, SELL, NO_TRADE) con entry_ref, stop_loss, take_profit, confianza y rationale, y validación final del agente revisor.
+- Persistencia y Retención: Almacenamiento de velas en candles, alertas en trade_alerts y operaciones aceptadas manualmente en accepted_trades (con política de retención de 30 días).
+- Dashboard Visual (src/dashboard.py): Gráfico interactivo de velas japonesas de 5m con Plotly, marcadores BUY / SELL, panel de RSI (14), registro directo de operaciones aceptadas y tablas históricas en Streamlit.
+Estructura del Proyecto
+btc-alertas-5m/
+│
+├── src/
+│   ├── agents/
+│   │   └── pipeline.py          # Flujo multi-agente (Context, Strategy, Reviewer) y umbrales
+│   ├── db/
+│   │   └── connection.py        # Configuración y conexión a PostgreSQL (mercado_btc)
+│   ├── market/
+│   │   └── ...                  # Sincronización desde Binance, RSI, ATR, volumen, 1m y similitud histórica
+│   ├── notifiers/
+│   │   └── alerts.py            # Registro de operaciones aceptadas, retención y notificaciones
+│   ├── dashboard.py             # Monitor visual con Streamlit y Plotly (puerto 8501)
+│   └── main.py                  # Orquestación de ciclo único (ejecutar_ciclo_btc) y bucle (correr_bucle)
+│
+├── docker-compose.yml           # Servicio de base de datos PostgreSQL
+├── .env.example                 # Plantilla de variables de entorno (no subir .env)
+├── .gitignore                   # Exclusiones de Git (.env, .venv/, logs/, etc.)
+└── README.md                    # Documentación técnica del proyecto
+
+
+Resumen Detallado de Cambios y Módulos
+
+A continuación se detalla el rol de cada componente y las decisiones técnicas aplicadas en el sistema.
+1. Base de Datos y Conexión (src/db/ y docker-compose.yml)
+- Persistencia en PostgreSQL (mercado_btc): Centraliza las tablas candles, trade_alerts y accepted_trades usando cargar_config_db y obtener_conexion.
+- Retención de operaciones (dias_retencion_trades): Depura operaciones antiguas en accepted_trades fuera de la ventana configurada (por defecto 30 días) para mantener la tabla limpia.
+- Entorno en WSL2 + Docker: Ejecuta el servicio de base de datos mediante Docker Compose y conecta desde el entorno virtual de Python en WSL2.
+
+
+2. Mercado, Indicadores y Agentes (src/market/ y src/agents/)
+- Intervalo base en 5m: Alineado con el intervalo de 5 minutos de Binance para sincronizar velas cerradas y evaluar señales sin consultar manualmente el exchange.
+- Indicadores y contexto: Calcula RSI (14) de Wilder, ATR (14), volumen relativo, comportamiento de 1m y similitud histórica antes de evaluar la señal.
+- Cadena multi-agente: Separa el análisis de contexto, la propuesta de estrategia (BUY, SELL, NO_TRADE) y la revisión (approved_by_reviewer), con respaldo seguro a NO_TRADE ante errores.
+
+
+3. Notificaciones y Operaciones Aceptadas (src/notifiers/alerts.py)
+- Registro manual (registrar_operacion_aceptada): Guarda en accepted_trades las alertas aprobadas que el usuario decide tomar (alert_id, timeframe, side, entry_price, stop_loss, take_profit, notes, symbol).
+- Alertas aprobadas: Centraliza la gestión de señales validadas por el revisor y permite extender el envío hacia canales externos cuando se requiera.
+
+
+4. Dashboard Visual (src/dashboard.py)
+- Resolución de importaciones (sys.path): Inserta la raíz del proyecto (RAIZ_PROYECTO) antes de importar src.* para evitar ModuleNotFoundError al lanzar streamlit run src/dashboard.py.
+- Gráfico combinado con Plotly: Muestra velas japonesas de 5m, triángulos verdes (BUY) y rojos (SELL) con ID, confianza, SL y TP al pasar el cursor, y un subplot inferior para RSI (14) con niveles 35 y 65.
+- Controles y tablas: Incluye slider de cantidad de velas, filtro de alertas aprobadas, botón de actualización manual (st.cache_data.clear()), formulario para aceptar alertas en accepted_trades y tablas de trade_alerts y accepted_trades.
+Guía de Ejecución y Pruebas
+
+5. Ejecutar un ciclo único en 5m
+PYTHONPATH=. python3 -c '
+from src.main import ejecutar_ciclo_btc
+
+ejecutar_ciclo_btc(intervalo="5m", dias_retencion_trades=30)
+'
+6. Ejecutar el bucle continuo (correr_bucle)
+En primer plano:
+PYTHONPATH=. python3 -c '
+from src.main import correr_bucle
+
+correr_bucle(intervalo="5m", dias_retencion_trades=30)
+'
+En segundo plano con log en WSL2:
+mkdir -p logs
+nohup env PYTHONPATH=. python3 -c '
+from src.main import correr_bucle
+
+correr_bucle(intervalo="5m", dias_retencion_trades=30)
+' > logs/btc_5m.log 2>&1 &
+
+
+7. Levantar el dashboard visual
+PYTHONPATH=. streamlit run src/dashboard.py
+Abre http://localhost:8501 en tu navegador. Si es la primera ejecución de Streamlit, presiona Enter en el prompt de Email: si deseas omitirlo.
+Flujos de Validación Recomendados
+1. Base de datos activa: Verifica que el contenedor db esté arriba (docker-compose up -d db) y que cargar_config_db() / obtener_conexion() conecten a mercado_btc.
+2. Ciclo de ingesta y evaluación: Ejecuta ejecutar_ciclo_btc(intervalo="5m", dias_retencion_trades=30) y revisa que se actualicen candles y trade_alerts.
+3. Visualización en dashboard: Abre http://localhost:8501, comprueba las velas de 5m, los marcadores BUY/`SELL` y el RSI, y prueba Actualizar ahora.
+4. Registro en accepted_trades: Selecciona una alerta aprobada en el dashboard, añade notas y pulsa Aceptar operación para confirmar su persistencia en PostgreSQL.
+Instalación y Puesta en Marcha
+1. Clonar el repositorio:
+   git clone git@github.com:USUARIO/btc-alertas-5m.git
+   cd btc-alertas-5m
+2. Crear entorno virtual e instalar dependencias:
+   python3 -m venv .venv
+   source .venv/bin/activate
+   pip install --upgrade pip
+   pip install httpx pandas numpy pydantic "psycopg[binary]" streamlit plotly
+3. Configurar variables de entorno:
+   cp .env.example .env
+   Completa los datos de conexión a PostgreSQL (mercado_btc) en .env y verifica que .env, .venv/ y logs/ estén en .gitignore.
+4. Levantar PostgreSQL:
+   docker-compose up -d db
+Cómo Contribuir
+1. Crea una rama a partir de main:
+   git checkout -b feat/mejora-dashboard-5m
+2. Realiza tus cambios manteniendo el código limpio, sin incluir .env, credenciales, .venv/ ni archivos de logs/.
+3. Valida la ejecución del pipeline y del dashboard en http://localhost:8501 antes de subir los cambios.
+4. Haz push a tu rama y abre un Pull Request hacia main detallando los cambios realizados y cómo probarlos.
+Licencia y Créditos
+- Autor: Erick Moreno.
+- Stack y fuentes: Python, PostgreSQL, Streamlit, Plotly, Pydantic, pandas, numpy, httpx y datos de mercado de BTC/USDT desde Binance.

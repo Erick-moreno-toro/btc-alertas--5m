@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: btc_alertas_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-mercado_btc}
+      POSTGRES_USER: ${DB_USER:-btc_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-dev_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-btc_user} -d ${DB_NAME:-mercado_btc}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
