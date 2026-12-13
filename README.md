@@ -144,8 +144,8 @@ El dashboard utiliza **Streamlit** y **Plotly** para consultar la información a
 ## 1. Clonar el repositorio
 
 ```bash
-git clone git@github.com:USUARIO/btc-alertas-5m.git
-cd btc-alertas-5m
+git clone git@github.com:USUARIO/btc-alertas--5m.git
+cd btc-alertas--5m
 ```
 
 Sustituye `USUARIO` por el nombre correspondiente a la cuenta de GitHub donde se encuentre el repositorio.
@@ -164,19 +164,8 @@ pip install --upgrade pip
 pip install httpx pandas numpy pydantic "psycopg[binary]" streamlit plotly
 ```
 
-## 3. Configurar las variables de entorno
 
-Crear el archivo `.env` a partir de la plantilla:
-
-```bash
-cp .env.example .env
-```
-
-Completar en `.env` los datos necesarios para la conexión a PostgreSQL (`mercado_btc`).
-
-**Importante:** no subir el archivo `.env`, credenciales, el entorno `.venv/` ni los registros de `logs/` al repositorio. Verificar que estén incluidos en `.gitignore`.
-
-## 4. Levantar PostgreSQL con Docker Compose
+## 3. Levantar PostgreSQL con Docker Compose
 
 ```bash
 docker-compose up -d db
